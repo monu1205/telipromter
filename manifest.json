@@ -1,0 +1,19 @@
+{
+  "name": "LensPrompt — Free Camera Teleprompter",
+  "short_name": "LensPrompt",
+  "description": "Zero-cost browser teleprompter with transparent floating text near your camera lens and clean local video recording.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090b10",
+  "theme_color": "#090b10",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

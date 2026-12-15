@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090b10" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>LensPrompt — Free Camera Teleprompter</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app">
+    <!-- Full-screen live camera preview -->
+    <video id="cameraPreview" class="camera-preview mirrored" autoplay muted playsinline></video>
+
+    <!-- Fallback / Permission prompt overlay -->
+    <div id="cameraStatusOverlay" class="camera-status hidden" role="alert">
+      <div class="status-card">
+        <div class="status-icon" aria-hidden="true">📷</div>
+        <h2 id="cameraStatusTitle">Camera Access Needed</h2>
+        <p id="cameraStatusMessage">
+          Allow camera and microphone permissions so you can read your script while recording.
+        </p>
+        <button id="retryCameraBtn" class="btn btn-primary" type="button">Enable Camera &amp; Mic</button>
+      </div>
+    </div>
+
+    <!-- Top lens-aligned transparent teleprompter overlay -->
+    <section id="prompterBox" class="prompter-box" aria-label="Teleprompter script overlay">
+      <div class="eyeline-guide" aria-hidden="true">
+        <span class="eyeline-dot"></span>
+        <span class="eyeline-label">EYE LINE</span>
+      </div>
+
+      <div id="prompterViewport" class="prompter-viewport" title="Tap to play or pause scrolling">
+        <div id="prompterContent" class="prompter-content"></div>
+      </div>
+
+      <div class="prompter-hint" id="prompterHint">Tap text to Play / Pause</div>
+    </section>
+
+    <!-- Countdown overlay before recording -->
+    <div id="countdownOverlay" class="countdown-overlay hidden" aria-live="assertive">
+      <span id="countdownNumber" class="countdown-number">3</span>
+    </div>
+
+    <!-- Compact top bar -->
+    <header class="top-bar">
+      <div class="top-left">
+        <div id="recBadge" class="rec-badge hidden" aria-live="polite">
+          <span class="rec-dot"></span>
+          <span id="recTimer">00:00</span>
+        </div>
+        <div id="brandPill" class="brand-pill">LensPrompt</div>
+      </div>
+
+      <div class="top-actions">
+        <button id="installAppBtn" class="icon-btn pill-btn hidden" type="button" title="Install App">
+          Install
+        </button>
+        <button id="flipCameraBtn" class="icon-btn" type="button" title="Switch Front / Back Camera" aria-label="Switch Camera">
+          🔄
+        </button>
+        <button id="mirrorPreviewBtn" class="icon-btn active" type="button" title="Mirror Preview" aria-label="Mirror Preview">
+          🪞
+        </button>
+        <button id="openScriptBtn" class="icon-btn pill-btn" type="button" title="Edit Script">
+          📝 Script
+        </button>
+      </div>
+    </header>
+
+    <!-- Collapsible settings panel -->
+    <section id="settingsPanel" class="settings-panel hidden" aria-label="Teleprompter settings">
+      <div class="settings-header">
+        <span>Teleprompter Settings</span>
+        <button id="closeSettingsBtn" class="close-btn" type="button" aria-label="Close settings">✕</button>
+      </div>
+
+      <div class="settings-grid">
+        <label class="control-row">
+          <span class="control-label">Scroll Speed <strong id="speedValue">38 px/s</strong></span>
+          <input id="speedRange" type="range" min="10" max="120" step="2" value="38" />
+        </label>
+
+        <label class="control-row">
+          <span class="control-label">Text Size <strong id="fontSizeValue">24 px</strong></span>
+          <input id="fontSizeRange" type="range" min="16" max="44" step="1" value="24" />
+        </label>
+
+        <label class="control-row">
+          <span class="control-label">Overlay Opacity <strong id="opacityValue">38%</strong></span>
+          <input id="opacityRange" type="range" min="0" max="85" step="5" value="38" />
+        </label>
+
+        <label class="control-row">
+          <span class="control-label">Box Height <strong id="heightValue">34%</strong></span>
+          <input id="heightRange" type="range" min="20" max="60" step="2" value="34" />
+        </label>
+
+        <label class="control-row">
+          <span class="control-label">Lens Offset <strong id="offsetValue">56 px</strong></span>
+          <input id="offsetRange" type="range" min="12" max="140" step="4" value="56" />
+        </label>
+
+        <div class="control-toggles">
+          <label class="select-group">
+            <span>Countdown</span>
+            <select id="countdownSelect">
+              <option value="0">Off</option>
+              <option value="3" selected>3 sec</option>
+              <option value="5">5 sec</option>
+            </select>
+          </label>
+
+          <label class="select-group">
+            <span>Quality</span>
+            <select id="qualitySelect">
+              <option value="720">720p HD</option>
+              <option value="1080" selected>1080p Full HD</option>
+            </select>
+          </label>
+
+          <label class="checkbox-group">
+            <input id="mirrorTextToggle" type="checkbox" />
+            <span>Mirror Text</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom controls dock -->
+    <footer class="bottom-dock">
+      <div class="dock-group">
+        <button id="resetScrollBtn" class="dock-btn" type="button" title="Jump to Top" aria-label="Restart Script">
+          ⏮
+        </button>
+        <button id="playPauseBtn" class="dock-btn dock-btn-wide" type="button" title="Play or Pause Scroll">
+          ▶ Scroll
+        </button>
+      </div>
+
+      <button id="recordBtn" class="record-btn" type="button" aria-label="Start Recording">
+        <span class="record-btn-inner"></span>
+      </button>
+
+      <div class="dock-group">
+        <button id="speedDownBtn" class="dock-btn" type="button" title="Slower" aria-label="Decrease Speed">
+          −
+        </button>
+        <button id="speedUpBtn" class="dock-btn" type="button" title="Faster" aria-label="Increase Speed">
+          +
+        </button>
+        <button id="settingsBtn" class="dock-btn" type="button" title="Settings" aria-label="Open Settings">
+          ⚙
+        </button>
+      </div>
+    </footer>
+
+    <!-- Script Editor Modal -->
+    <div id="scriptModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="scriptModalTitle">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="scriptModalTitle">Your Script</h2>
+          <button id="closeScriptBtn" class="close-btn" type="button" aria-label="Close script editor">✕</button>
+        </div>
+
+        <div class="script-toolbar">
+          <select id="savedScriptsSelect" aria-label="Saved scripts"></select>
+          <button id="newScriptBtn" class="btn btn-secondary" type="button">+ New</button>
+          <button id="deleteScriptBtn" class="btn btn-danger" type="button">Delete</button>
+        </div>
+
+        <input id="scriptTitleInput" class="script-title-input" type="text" placeholder="Script title..." maxlength="60" />
+
+        <textarea
+          id="scriptTextarea"
+          class="script-textarea"
+          rows="10"
+          placeholder="Paste or type your script here..."
+        ></textarea>
+
+        <div class="script-meta">
+          <span id="wordCountInfo">0 words</span>
+          <span class="meta-tip">Text stays private on your device • Saved video stays clean</span>
+        </div>
+
+        <div class="modal-actions">
+          <button id="saveAndCloseScriptBtn" class="btn btn-primary" type="button">Save &amp; Use Script</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recorded Take Preview Modal -->
+    <div id="previewModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="previewModalTitle">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="previewModalTitle">Your Recorded Video</h2>
+          <button id="closePreviewBtn" class="close-btn" type="button" aria-label="Close preview">✕</button>
+        </div>
+
+        <video id="recordedPreview" class="recorded-preview" controls playsinline></video>
+        <p id="recordedFileInfo" class="file-info"></p>
+
+        <div class="modal-actions">
+          <button id="discardTakeBtn" class="btn btn-secondary" type="button">Retake</button>
+          <a id="downloadTakeBtn" class="btn btn-primary" download="teleprompter-take.mp4">Download Video</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
